@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class SmsInboxController extends Controller
@@ -40,8 +42,36 @@ class SmsInboxController extends Controller
             ];
         }
 
+        $dismissed = [];
+        foreach (array_chunk(array_column($messages, 'id'), 400) as $ids) {
+            $matches = DB::table('sms_inbox_dismissals')->where('rental_id', $rental)
+                ->whereIn('message_id', $ids)->pluck('message_id')->all();
+            $dismissed += array_fill_keys($matches, true);
+        }
+        $messages = array_filter($messages, fn ($message) => ! isset($dismissed[$message['id']]));
+
         usort($messages, fn ($a, $b) => strtotime($b['received_at']) <=> strtotime($a['received_at']));
 
         return response()->json(['messages' => $messages], 200, $headers);
+    }
+
+    public function clear(Request $request): JsonResponse
+    {
+        $rental = config('services.tardigrada.rental');
+        abort_unless(filled(config('services.tardigrada.key')) && filled($rental), 404);
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'list', 'min:1', 'max:1000'],
+            'ids.*' => ['required', 'uuid', 'distinct'],
+        ]);
+        DB::transaction(function () use ($rental, $data) {
+            foreach (array_chunk($data['ids'], 300) as $chunk) {
+                DB::table('sms_inbox_dismissals')->insertOrIgnore(array_map(
+                    fn ($id) => ['rental_id' => $rental, 'message_id' => $id],
+                    $chunk
+                ));
+            }
+        });
+
+        return response()->json(['cleared' => true], 200, ['Cache-Control' => 'private, no-store']);
     }
 }
