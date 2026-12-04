@@ -50,6 +50,7 @@ class SinglePageController extends Controller
         $viewData = [
             'appSettings' => $settings,
             'appConfig'   => collect([
+                'smsInboxEnabled' => filled(config('services.tardigrada.key')) && filled(config('services.tardigrada.rental')),
                 'proxyAuth'      => $proxyAuth,
                 'proxyLogoutUrl' => $proxyLogoutUrl,
                 'sso'            => [

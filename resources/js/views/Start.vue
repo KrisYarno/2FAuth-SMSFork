@@ -1,4 +1,5 @@
 <script setup>
+    const smsInboxEnabled = window.appConfig.smsInboxEnabled
     import Form from '@/components/formElements/Form'
     import { useUserStore } from '@/stores/user'
     import { useBusStore } from '@/stores/bus'
@@ -105,6 +106,7 @@
 <template>
     <StackLayout :is-vertical-centered="true">
         <template #content>
+                <RouterLink v-if="smsInboxEnabled" class="button is-link is-light mb-3" :to="{ name: 'smsInbox' }">SMS inbox</RouterLink>
             <Spinner v-if="isPasting" :type="'fullscreen-overlay'" :isVisible="true" message="message.parsing_data" />
             <div v-else class="has-text-centered">
                 <!-- trailer phrase that invite to add an account -->
