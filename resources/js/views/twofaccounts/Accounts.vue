@@ -1,4 +1,5 @@
 <script setup>
+    const smsInboxEnabled = window.appConfig.smsInboxEnabled
     import twofaccountService from '@/services/twofaccountService'
     import shareService from '@/services/shareService'
     import DestinationGroupSelector from '@/components/DestinationGroupSelector.vue'
@@ -521,6 +522,7 @@
                 </div>
             </template>
             <template #content>
+                <RouterLink v-if="smsInboxEnabled" class="button is-link is-light mb-3" :to="{ name: 'smsInbox' }">SMS inbox</RouterLink>
                 <GroupSwitch
                     v-if="showGroupSwitch"
                     v-model:is-visible="showGroupSwitch"

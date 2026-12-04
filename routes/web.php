@@ -93,6 +93,9 @@ Route::group(['middleware' => ['behind-auth', 'admin']], function () {
     Route::get('system/clear-cache', [SystemController::class, 'clear'])->name('system.clear');
 });
 
+Route::get('sms-inbox/messages', \App\Http\Controllers\SmsInboxController::class)
+    ->middleware(['behind-auth', 'rejectIfDemoMode']);
+
 Route::get('refresh-csrf', function () {
     return csrf_token();
 });

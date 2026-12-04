@@ -14,6 +14,11 @@ return [
     |
     */
 
+    'tardigrada' => [
+        'key' => env('TARDIGRADA_API_KEY'),
+        'rental' => env('TARDIGRADA_RENTAL_ID'),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),
