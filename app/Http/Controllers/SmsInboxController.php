@@ -52,7 +52,7 @@ class SmsInboxController extends Controller
 
         usort($messages, fn ($a, $b) => strtotime($b['received_at']) <=> strtotime($a['received_at']));
 
-        return response()->json(['messages' => $messages], 200, $headers);
+        return response()->json(['phone_number' => $response->json('phone_number'), 'messages' => $messages], 200, $headers);
     }
 
     public function clear(Request $request): JsonResponse

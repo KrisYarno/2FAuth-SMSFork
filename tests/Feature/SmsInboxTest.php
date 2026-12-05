@@ -19,9 +19,9 @@ class SmsInboxTest extends FeatureTestCase
     {
         config(['services.tardigrada.key' => 'fixture', 'services.tardigrada.rental' => 'company']);
         $message = ['id' => 'test', 'sender_display' => 'Test sender', 'body' => "First\n<second>", 'received_at' => '2026-12-01T08:00:00Z'];
-        Http::fake(['https://personal.tardigrada.io/api/v1/messages?rental_id=company' => Http::response(['rental_id' => 'company', 'messages' => [$message]])]);
+        Http::fake(['https://personal.tardigrada.io/api/v1/messages?rental_id=company' => Http::response(['rental_id' => 'company', 'phone_number' => '+12025550123', 'messages' => [$message]])]);
         $this->actingAs(User::factory()->create())->getJson('/sms-inbox/messages?rental_id=other')
-            ->assertOk()->assertJsonPath('messages.0.body', $message['body'])
+            ->assertOk()->assertJsonPath('phone_number', '+12025550123')->assertJsonPath('messages.0.body', $message['body'])
             ->assertJsonPath('messages.0.sender', 'Test sender');
     }
 

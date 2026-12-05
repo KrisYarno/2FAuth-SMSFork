@@ -7,6 +7,7 @@ const endpoint = (window.appConfig.subdirectory || '') + '/sms-inbox/messages'
 const user = useUserStore()
 const notify = useNotify()
 const messages = ref([])
+const phoneNumber = ref('')
 const busy = ref(false)
 const failed = ref(false)
 
@@ -37,6 +38,7 @@ async function refresh(automatic = false) {
             const count = next.filter(message => !previous.has(message.id)).length
             if (count) notify.info({ text: count === 1 ? 'New SMS received' : count + ' new SMS messages', duration: 5000 })
         }
+        phoneNumber.value = response.data.phone_number || ''
         messages.value = next
         loaded.value = true
         failed.value = false
@@ -45,6 +47,7 @@ async function refresh(automatic = false) {
         if (axios.isCancel(error)) return
         const status = error.response?.status
         if ([401, 403, 418].includes(status)) {
+            phoneNumber.value = ''
             active = false
             messages.value = []
             if (status === 401) user.tossOut()
@@ -103,6 +106,7 @@ onBeforeUnmount(() => {
             <section class="section">
                 <RouterLink :to="{ name: 'accounts' }">Authenticators</RouterLink>
                 <h1 class="title mt-4">SMS inbox</h1>
+                <p v-if="phoneNumber" class="mb-4">Receiving number <strong dir="ltr">{{ phoneNumber }}</strong></p>
                 <button class="button mb-4" type="button" :disabled="busy" @click="refresh()">Refresh</button>
                 <button v-if="messages.length" type="button" class="button mb-4 ml-2" :disabled="busy" @click="clearMessages(messages.map(message => message.id))">Clear inbox</button>
                 <p v-if="clearError" role="alert">Couldn’t clear messages. Refresh and try again.</p>
