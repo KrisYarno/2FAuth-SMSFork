@@ -1,1 +1,0 @@
-import{p as e}from"./app-DtE2jAJJ.js";var t=e(`bus`,{state:()=>({migrationUri:null,decodedUri:null,inManagementMode:!1,editedGroupName:null,username:null}),actions:{}});export{t};

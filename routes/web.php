@@ -96,6 +96,10 @@ Route::group(['middleware' => ['behind-auth', 'admin']], function () {
 Route::get('sms-inbox/messages', \App\Http\Controllers\SmsInboxController::class)
     ->middleware(['behind-auth', 'rejectIfDemoMode']);
 
+Route::get('sms-inbox/poll', \App\Http\Controllers\SmsInboxController::class)
+    ->middleware(['behind-auth', 'rejectIfDemoMode'])
+    ->withoutMiddleware([\App\Http\Middleware\LogUserLastSeen::class]);
+
 Route::delete('sms-inbox/messages', [\App\Http\Controllers\SmsInboxController::class, 'clear'])
     ->middleware(['behind-auth', 'rejectIfDemoMode']);
 
