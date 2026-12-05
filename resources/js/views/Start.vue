@@ -106,7 +106,6 @@
 <template>
     <StackLayout :is-vertical-centered="true">
         <template #content>
-                <RouterLink v-if="smsInboxEnabled" class="button is-link is-light mb-3" :to="{ name: 'smsInbox' }">SMS inbox</RouterLink>
             <Spinner v-if="isPasting" :type="'fullscreen-overlay'" :isVisible="true" message="message.parsing_data" />
             <div v-else class="has-text-centered">
                 <!-- trailer phrase that invite to add an account -->
@@ -132,6 +131,9 @@
                 </div>
                 <!-- alternative methods -->
                 <div class="block light-or-darker">{{ $t('message.alternative_methods') }}</div>
+                <div v-if="smsInboxEnabled" class="block has-text-link">
+                    <RouterLink class="button is-link is-outlined is-rounded" :to="{ name: 'smsInbox' }">SMS inbox</RouterLink>
+                </div>
                 <!-- upload a qr code -->
                 <div class="block has-text-link" v-if="!user.preferences.useBasicQrcodeReader">
                     <label role="button" tabindex="0" class="button is-link is-outlined is-rounded" :class="{ 'is-loading' : isUploading }" ref="qrcodeInputLabel" @keyup.enter="qrcodeInputLabel.click()">

@@ -29,6 +29,7 @@
     import { useI18n } from 'vue-i18n'
     import { useErrorHandler } from '@2fauth/stores'
     import {
+        LucideInbox,
         LucideMenu,
         LucidePencil,
         LucideQrCode,
@@ -95,11 +96,13 @@
     const { start: startSortable, stop: stopSortable } = useSortable('#dv', twofaccounts.filtered, {
         animation: 200,
         handle: '.drag-handle',
+        draggable: '> :not(.sms-inbox-entry)',
+        onMove: event => !event.related.classList.contains('sms-inbox-entry'),
         watchElement: true,
         onUpdate: (e) => {
-            const movedId = twofaccounts.filtered[e.oldIndex].id
+            const movedId = twofaccounts.filtered[e.oldDraggableIndex].id
             const inItemsIndex = twofaccounts.items.findIndex(item => item.id == movedId)
-            moveArrayElement(twofaccounts.items, inItemsIndex, e.newIndex)
+            moveArrayElement(twofaccounts.items, inItemsIndex, e.newDraggableIndex)
 
             nextTick(() => {
                 twofaccounts.saveOrder('free')
@@ -522,7 +525,6 @@
                 </div>
             </template>
             <template #content>
-                <RouterLink v-if="smsInboxEnabled" class="button is-link is-light mb-3" :to="{ name: 'smsInbox' }">SMS inbox</RouterLink>
                 <GroupSwitch
                     v-if="showGroupSwitch"
                     v-model:is-visible="showGroupSwitch"
@@ -548,6 +550,26 @@
                     <!-- accounts -->
                     <div class="accounts">
                         <TwoFAccountList :useDesktopTableLayout="showDesktopTable" :isCentered="user.preferences.displayMode === 'grid'">
+                            <tr v-if="smsInboxEnabled && showDesktopTable" class="tfa-table sms-inbox-entry">
+                                <td :colspan="user.preferences.enableFavorites ? 2 : 1"></td>
+                                <td class="is-size-4 is-narrow">
+                                    <RouterLink class="tfa-text is-block" :to="{ name: 'smsInbox' }">
+                                        <LucideInbox v-if="user.preferences.showAccountsIcons" aria-hidden="true" class="icon-size-1" />
+                                        SMS inbox
+                                    </RouterLink>
+                                </td>
+                            </tr>
+                            <div v-else-if="smsInboxEnabled" class="column is-narrow sms-inbox-entry"
+                                :class="user.preferences.displayMode === 'grid' ? 'tfa-grid' : 'tfa-list'">
+                                <div class="tfa-container">
+                                    <RouterLink class="tfa-cell tfa-content is-size-3 is-size-4-mobile" :to="{ name: 'smsInbox' }">
+                                        <span class="tfa-text has-ellipsis">
+                                            <LucideInbox v-if="user.preferences.showAccountsIcons" aria-hidden="true" class="icon-size-1" />
+                                            SMS inbox
+                                        </span>
+                                    </RouterLink>
+                                </div>
+                            </div>
                             <TwoFAccountListItem
                                 v-for="account in twofaccounts.filtered"
                                 :key="account.id"
