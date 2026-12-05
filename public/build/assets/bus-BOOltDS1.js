@@ -1,1 +1,0 @@
-import{p as e}from"./app-CVAHvM6o.js";var t=e(`bus`,{state:()=>({migrationUri:null,decodedUri:null,inManagementMode:!1,editedGroupName:null,username:null}),actions:{}});export{t};

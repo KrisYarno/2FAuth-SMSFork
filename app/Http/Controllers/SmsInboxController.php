@@ -30,8 +30,14 @@ class SmsInboxController extends Controller
         }
 
         $messages = [];
+        $received = [];
         foreach ($response->json('messages') as $item) {
             if (! is_string($item['id'] ?? null) || ! is_string($item['body'] ?? null) || ! is_string($item['received_at'] ?? null)) {
+                return $unavailable();
+            }
+            try {
+                $received[$item['id']] = new \DateTimeImmutable($item['received_at']);
+            } catch (\DateMalformedStringException) {
                 return $unavailable();
             }
             $messages[] = [
@@ -50,7 +56,7 @@ class SmsInboxController extends Controller
         }
         $messages = array_filter($messages, fn ($message) => ! isset($dismissed[$message['id']]));
 
-        usort($messages, fn ($a, $b) => strtotime($b['received_at']) <=> strtotime($a['received_at']));
+        usort($messages, fn ($a, $b) => ($received[$b['id']] <=> $received[$a['id']]) ?: strcmp($a['id'], $b['id']));
 
         return response()->json(['phone_number' => $response->json('phone_number'), 'messages' => $messages], 200, $headers);
     }

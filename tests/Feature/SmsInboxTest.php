@@ -25,6 +25,18 @@ class SmsInboxTest extends FeatureTestCase
             ->assertJsonPath('messages.0.sender', 'Test sender');
     }
 
+    public function test_close_arrivals_use_precise_instants_and_stable_ties(): void
+    {
+        config(['services.tardigrada.key' => 'fixture', 'services.tardigrada.rental' => 'company']);
+        $messages = [];
+        foreach (['c' => '12:00:00.000200Z', 'a' => '11:00:00.000200-01:00', 'b' => '12:00:00.000900Z'] as $id => $time) {
+            $messages[] = ['id' => $id, 'received_at' => '2026-12-01T'.$time, 'body' => 'Synthetic text'];
+        }
+        Http::fake(['*' => Http::response(['rental_id' => 'company', 'messages' => $messages])]);
+        $result = $this->actingAs(User::factory()->create())->getJson('/sms-inbox/poll')->assertOk();
+        $this->assertSame(['b', 'a', 'c'], array_column($result->json('messages'), 'id'));
+    }
+
     public function test_clearing_is_shared_idempotent_and_preserves_new_arrivals(): void
     {
         $rental = '00000000-0000-4000-8000-000000000001';

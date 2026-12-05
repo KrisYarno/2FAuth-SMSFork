@@ -8,6 +8,9 @@ const user = useUserStore()
 const notify = useNotify()
 const messages = ref([])
 const phoneNumber = ref('')
+const lastChecked = ref(null)
+const newIds = ref(new Set())
+const accessDenied = ref(false)
 const busy = ref(false)
 const failed = ref(false)
 
@@ -35,9 +38,13 @@ async function refresh(automatic = false) {
         if (!Array.isArray(next)) throw new Error('Missing inbox data')
         if (loaded.value && !document.hidden) {
             const previous = new Set(messages.value.map(message => message.id))
-            const count = next.filter(message => !previous.has(message.id)).length
+            newIds.value = new Set(next.filter(message => !previous.has(message.id)).map(message => message.id))
+            const count = newIds.value.size
             if (count) notify.info({ text: count === 1 ? 'New SMS received' : count + ' new SMS messages', duration: 5000 })
+        } else {
+            newIds.value = new Set()
         }
+        lastChecked.value = new Date().toLocaleTimeString()
         phoneNumber.value = response.data.phone_number || ''
         messages.value = next
         loaded.value = true
@@ -45,14 +52,7 @@ async function refresh(automatic = false) {
         delay = pollInterval
     } catch (error) {
         if (axios.isCancel(error)) return
-        const status = error.response?.status
-        if ([401, 403, 418].includes(status)) {
-            phoneNumber.value = ''
-            active = false
-            messages.value = []
-            if (status === 401) user.tossOut()
-            if (status === 418) user.logout({ kicked: true })
-        }
+        if (handleAccessError(error)) return
         failed.value = true
         delay = Math.min(60000, delay * 2)
     } finally {
@@ -68,8 +68,44 @@ function visibilityChanged() {
 
 const clearError = ref(false)
 
-async function clearMessages(ids) {
-    if (!ids.length || busy.value || !window.confirm('Clear the selected messages for everyone in this inbox?')) return
+function handleAccessError(error) {
+    const status = error.response?.status
+    if (![401, 403, 418, 419].includes(status)) return false
+    active = false
+    messages.value = []
+    phoneNumber.value = ''
+    lastChecked.value = null
+    accessDenied.value = true
+    if (status !== 403) {
+        notify.warn({ text: 'Sign in again to open the SMS inbox.' })
+        user.tossOut()
+    }
+    return true
+}
+
+async function copyNumber() {
+    try {
+        await navigator.clipboard.writeText(phoneNumber.value)
+        notify.success({ text: 'Receiving number copied.' })
+    } catch {
+        notify.warn({ text: 'Select the receiving number to copy it manually.' })
+    }
+}
+
+function receivedTime(stamp) {
+    const date = new Date(stamp)
+    const fraction = stamp.match(/T\d{2}:\d{2}:\d{2}\.(\d+)/)?.[1]
+    if (!fraction) return date.toLocaleString()
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
+        .formatToParts(date).map(part => part.type === 'second' ? part.value + '.' + fraction : part.value).join('')
+}
+
+async function clearMessages(message = null) {
+    const ids = message ? [message.id] : messages.value.map(item => item.id)
+    const prompt = message
+        ? `Clear the message from ${message.sender} received ${receivedTime(message.received_at)} for everyone?`
+        : `Clear ${ids.length} ${ids.length === 1 ? 'message' : 'messages'} for everyone?`
+    if (!ids.length || busy.value || !window.confirm(prompt)) return
     busy.value = true
     clearTimeout(timer)
     clearError.value = false
@@ -78,8 +114,7 @@ async function clearMessages(ids) {
         const removed = new Set(ids)
         messages.value = messages.value.filter(message => !removed.has(message.id))
     } catch (error) {
-        if (error.response?.status === 401) user.tossOut()
-        if (error.response?.status === 418) user.logout({ kicked: true })
+        if (handleAccessError(error)) return
         clearError.value = true
     } finally {
         busy.value = false
@@ -106,18 +141,22 @@ onBeforeUnmount(() => {
             <section class="section">
                 <RouterLink :to="{ name: 'accounts' }">Authenticators</RouterLink>
                 <h1 class="title mt-4">SMS inbox</h1>
-                <p v-if="phoneNumber" class="mb-4">Receiving number <strong dir="ltr">{{ phoneNumber }}</strong></p>
-                <button class="button mb-4" type="button" :disabled="busy" @click="refresh()">Refresh</button>
-                <button v-if="messages.length" type="button" class="button mb-4 ml-2" :disabled="busy" @click="clearMessages(messages.map(message => message.id))">Clear inbox</button>
+                <p v-if="phoneNumber" class="mb-4">Receiving number <strong dir="ltr">{{ phoneNumber }}</strong>
+                    <button type="button" class="button is-small ml-2" @click="copyNumber">Copy number</button>
+                </p>
+                <button class="button mb-4" type="button" :disabled="busy || accessDenied" @click="refresh()">Refresh</button>
+                <button v-if="messages.length" type="button" class="button mb-4 ml-2" :disabled="busy" @click="clearMessages()">Clear inbox</button>
                 <p v-if="clearError" role="alert">Couldn’t clear messages. Refresh and try again.</p>
-                <p v-if="busy && !loaded" role="status">Updating inbox…</p>
-                <p v-else-if="failed" role="alert">Couldn’t load messages. Try refreshing.</p>
+                <p v-if="accessDenied" role="alert">Inbox access is unavailable for this session.</p>
+                <p v-else-if="busy && !loaded" role="status">Updating inbox…</p>
+                <p v-else-if="failed" role="alert">Couldn’t check for new messages. <span v-if="lastChecked">Last checked at {{ lastChecked }}. </span>Retrying automatically.</p>
                 <p v-else-if="!messages.length">No messages yet.</p>
                 <article v-for="message in messages" :key="message.id" class="box">
                     <strong>{{ message.sender }}</strong>
-                    <time class="ml-2" :datetime="message.received_at">{{ new Date(message.received_at).toLocaleString() }}</time>
+                    <time class="ml-2" :datetime="message.received_at">{{ receivedTime(message.received_at) }}</time>
+                    <span v-if="newIds.has(message.id)" class="tag is-info is-light ml-2">New</span>
                     <p class="sms-body">{{ message.body }}</p>
-                    <button type="button" class="button is-small mt-2" :disabled="busy" @click="clearMessages([message.id])">Clear message</button>
+                    <button type="button" class="button is-small mt-2" :disabled="busy" @click="clearMessages(message)">Clear message</button>
                 </article>
             </section>
         </template>
